@@ -46,9 +46,28 @@ npm install -g github:7uanf/google-oauth-cli     # gives gauth, ga, google-oauth
 
 ## Where to run it
 
-`gauth` opens a visible Chrome. If the user's main machine must stay free, run it on a secondary machine
-over SSH (Juan: the Mac — `ssh jfernandez@Mac-mini-de-Juan.local 'export PATH=/opt/homebrew/bin:$PATH; gauth …'`).
-The Chrome profile (`~/.google-oauth-cli/chrome-profile`) holds a live Google session: never commit or copy it.
+**Juan: never on his Windows PC.** He works on it; `gauth` and `ga auth` open browser windows that steal focus.
+Everything that opens a browser runs on **the Mac** (always on) over SSH:
+
+```bash
+ssh -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 jfernandez@Mac-mini-de-Juan.local 'export PATH=/opt/homebrew/bin:$PATH; gauth …'
+```
+
+- `gauth` on the Mac uses its own Chrome (profile `~/.google-oauth-cli/chrome-profile`, CDP port **9222**).
+  That profile needs a Google sign-in **once** (Juan, on the Mac screen). After that it is unattended.
+- `ga`/`gtm` token on the Mac: renew it **without anyone clicking**, through that same Chrome:
+  `ga auth --cdp 9222 --auto-consent --email wjjfernandez@gmail.com`. On `TOKEN_EXPIRED`/`NOT_AUTHORIZED`,
+  run this once and repeat the command. Do not use Juan's own Chrome (9340): it has dozens of tabs and
+  `connectOverCDP` hangs (verified 22-12-2026).
+- `gcloud` is not on the Mac. It has no windows, so `gcloud …` (projects, `services enable`, service accounts) can
+  run on the PC.
+- The RTX 5070/3080 nodes do not have a Google session: they are for video. Do not send Google work there.
+- The Chrome profile holds a live Google session: never commit it or copy it.
+
+**Windows (if there is no other option):** `ga auth` opens the URL with `rundll32 url.dll,FileProtocolHandler`.
+Before 22-12-2026 it used `cmd /c start`, which cut the URL at the first `&`, and Google answered
+`Error 400 invalid_request: Required parameter is missing: response_type`. If that error reappears, the installed
+copy is old: `npm install -g github:7uanf/google-oauth-cli`, or open the full URL that `ga` prints on stderr.
 
 ## OAuth — `gauth`
 
@@ -111,13 +130,13 @@ everything else is API. Lessons verified against real GA4 hits:
 
 | code | do this |
 |---|---|
-| `SIGN_IN_REQUIRED` | `gauth login` in background and ask the user to sign in in that Chrome window. Then run once. |
+| `SIGN_IN_REQUIRED` | `gauth login` in background **on the Mac** and ask the user to sign in in that Chrome window. Then run once. |
 | `NO_ACCESS` / `PROJECT_NOT_FOUND` | Wrong account in the profile or wrong project id. |
 | `CONSENT_NEEDS_EMAIL` | Re-run with `--email`. |
 | `SECRET_LIMIT` | Client has 2 secrets: delete an old one in the console, or create another client. |
 | `CLIENT_NOT_FOUND` | See `clients[]` in the JSON. |
 | `TIMEOUT` / `UNEXPECTED` | Read `step` + `screenshot`. Fix the selector in `lib/clients.mjs` / `lib/ui.mjs`, retry ONCE. |
-| `NOT_AUTHORIZED` / `TOKEN_EXPIRED` | `ga auth` (Testing-mode refresh tokens expire after 7 days). |
+| `NOT_AUTHORIZED` / `TOKEN_EXPIRED` | On the Mac: `ga auth --cdp 9222 --auto-consent --email <owner>` (Testing-mode refresh tokens expire after 7 days; publishing the app avoids it). |
 | `TOS_REQUIRED` | New GA account: give the user `url` to accept the Analytics terms, then `ga ensure` again. |
 | `API_DISABLED` | Run the `enable` command from the JSON. |
 | `ACCOUNT_REQUIRED` | No GTM account by that name: create it once in the web (ToS), then `gtm ensure`. |
